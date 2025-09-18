@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <title>স্কুল ভিডিও গ্যালারি</title>
+  <style>
+    body {
+      font-family: 'Arial', sans-serif;
+      background: #f9f9f9;
+      margin: 0;
+      padding: 0;
+    }
+    h1, h2, h3 {
+      text-align: center;
+      color: #004d40;
+    }
+    .category-buttons, .gallery {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 10px;
+    }
+    .category-buttons button {
+      margin: 5px;
+      padding: 8px 16px;
+      background: #00897b;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .gallery .card {
+      width: 350px;
+      margin: 10px;
+      padding: 0;
+      background: #e0f2f1;
+      border-radius: 10px;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .gallery .card video {
+      width: 100%;
+      height: 225px;
+      object-fit: cover;
+      display: block;
+    }
+    .gallery .card h4, .gallery .card p {
+      margin: 6px 0;
+      text-align: center;
+      padding: 0 10px;
+    }
+    .play-overlay {
+      position: relative;
+      cursor: pointer;
+    }
+    .play-overlay::after {
+      content: "▶️";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 30px;
+      color: white;
+      background: rgba(0,0,0,0.6);
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .admin-panel {
+      max-width: 400px;
+      margin: 20px auto;
+      padding: 20px;
+      background: #c8e6c9;
+      border-radius: 10px;
+      box-shadow: 0 0 10px #ccc;
+      display: none;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-family: 'Arial', sans-serif;
+    }
+    .delete-btn {
+      margin-top: 5px;
+      background: #e53935;
+      color: white;
+      border: none;
+      padding: 5px 10px;
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    #admin-login {
+      position: fixed;
+      bottom: 10px;
+      right: 10px;
+      background: #004d40;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+    }
+    #adminGallery .card video {
+      height: 100px;
+      object-fit: cover;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.9);
+    }
+    .modal-content {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 80%;
+      max-width: 800px;
+    }
+    .modal video {
+      width: 100%;
+      height: auto;
+    }
+    .close {
+      position: absolute;
+      top: -40px;
+      right: 0;
+      color: white;
+      font-size: 35px;
+      cursor: pointer;
+    }
+    .video-info {
+      color: white;
+      text-align: center;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>আমাদের সকল ভিডিও</h1>
+
+  <div class="category-buttons" id="categoryButtons"></div>
+  <div class="gallery" id="gallery"></div>
+
+  <button id="admin-login">🔐 Admin</button>
+
+  <!-- Video Modal -->
+  <div id="videoModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal()">&times;</span>
+      <video id="modalVideo" controls>
+        <source src="" type="video/mp4">
+        আপনার ব্রাউজার ভিডিও সাপোর্ট করে না।
+      </video>
+      <div class="video-info" id="videoInfo"></div>
+    </div>
+  </div>
+
+  <div class="admin-panel" id="adminPanel">
+    <h2>📤 ভিডিও আপলোড (Admin)</h2>
+    <input type="text" id="videoTitle" placeholder="ভিডিওর টাইটেল">
+    <input type="text" id="videoUrl" placeholder="ভিডিওর URL দিন">
+    <input type="text" id="videoThumbnail" placeholder="থাম্বনেইল URL (ঐচ্ছিক)">
+    <input type="text" id="videoCategory" placeholder="ক্যাটাগরি (যেমন: ক্লাস, ইভেন্ট, প্রতিযোগিতা)">
+    <textarea id="videoDescription" placeholder="ভিডিও সম্পর্কে বর্ণনা (ঐচ্ছিক)" rows="3"></textarea>
+    <button id="addVideoBtn">➕ ভিডিও যোগ করুন</button>
+    <h3>🗑️ ভিডিও মুছুন</h3>
+    <div id="adminGallery"></div>
+  </div>
+
+  <!-- Firebase (module system) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD7F_STbh-w1axvig1ui6juudrGp2MF8CQ",
+      authDomain: "vaiya-company.firebaseapp.com",
+      databaseURL: "https://vaiya-company-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "vaiya-company",
+      storageBucket: "vaiya-company.firebasestorage.app",
+      messagingSenderId: "271700833944",
+      appId: "1:271700833944:web:0087b22fb45363c0eec2ed",
+      measurementId: "G-SSJSSBJR31"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const db = getDatabase(app);
+
+    const gallery = document.getElementById('gallery');
+    const adminGallery = document.getElementById('adminGallery');
+    const categoryButtons = document.getElementById('categoryButtons');
+    const adminPanel = document.getElementById('adminPanel');
+    const addVideoBtn = document.getElementById('addVideoBtn');
+    const modal = document.getElementById('videoModal');
+    const modalVideo = document.getElementById('modalVideo');
+    const videoInfo = document.getElementById('videoInfo');
+
+    let allVideos = {};
+    let currentCategory = null;
+
+    function loadVideos() {
+      const videosRef = ref(db, "videos");
+      onValue(videosRef, snapshot => {
+        allVideos = snapshot.val() || {};
+        updateCategories();
+        displayVideos(currentCategory);
+        displayAdminVideos();
+      });
+    }
+
+    function updateCategories() {
+      const categories = new Set();
+      Object.values(allVideos).forEach(video => categories.add(video.category));
+      categoryButtons.innerHTML = "";
+      
+      // Add "All" button
+      const allBtn = document.createElement('button');
+      allBtn.innerText = 'সব ভিডিও';
+      allBtn.onclick = () => {
+        currentCategory = null;
+        displayVideos(null);
+      };
+      categoryButtons.appendChild(allBtn);
+
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.innerText = cat;
+        btn.onclick = () => {
+          currentCategory = cat;
+          displayVideos(cat);
+        };
+        categoryButtons.appendChild(btn);
+      });
+    }
+
+    function displayVideos(category) {
+      gallery.innerHTML = "";
+      Object.entries(allVideos).forEach(([key, video]) => {
+        if (!category || video.category === category) {
+          const card = document.createElement('div');
+          card.className = "card";
+          card.innerHTML = `
+            <div class="play-overlay" onclick="openModal('${key}')">
+              ${video.thumbnail ? 
+                `<img src="${video.thumbnail}" alt="${video.title}" style="width:100%; height:225px; object-fit:cover;">` :
+                `<video src="${video.url}" style="width:100%; height:225px; object-fit:cover;" preload="metadata"></video>`
+              }
+            </div>
+            <h4>${video.title}</h4>
+            <p>${video.category}</p>
+            ${video.description ? `<p style="font-size:12px; color:#666;">${video.description}</p>` : ''}
+          `;
+          gallery.appendChild(card);
+        }
+      });
+    }
+
+    function displayAdminVideos() {
+      adminGallery.innerHTML = "";
+      Object.entries(allVideos).forEach(([key, video]) => {
+        const card = document.createElement('div');
+        card.className = "card";
+        card.innerHTML = `
+          ${video.thumbnail ? 
+            `<img src="${video.thumbnail}" alt="${video.title}" style="width:100%; height:100px; object-fit:cover;">` :
+            `<video src="${video.url}" style="width:100%; height:100px; object-fit:cover;" preload="metadata"></video>`
+          }
+          <h4>${video.title}</h4>
+          <p>${video.category}</p>
+          <button class="delete-btn" onclick="deleteVideo('${key}')">❌ ডিলিট</button>
+        `;
+        adminGallery.appendChild(card);
+      });
+    }
+
+    window.openModal = function(key) {
+      const video = allVideos[key];
+      modalVideo.src = video.url;
+      videoInfo.innerHTML = `
+        <h3>${video.title}</h3>
+        <p><strong>ক্যাটাগরি:</strong> ${video.category}</p>
+        ${video.description ? `<p>${video.description}</p>` : ''}
+      `;
+      modal.style.display = "block";
+    }
+
+    window.closeModal = function() {
+      modal.style.display = "none";
+      modalVideo.pause();
+      modalVideo.src = "";
+    }
+
+    // Close modal when clicking outside
+    modal.onclick = function(event) {
+      if (event.target === modal) {
+        closeModal();
+      }
+    }
+
+    addVideoBtn.addEventListener("click", () => {
+      const title = document.getElementById("videoTitle").value.trim();
+      const url = document.getElementById("videoUrl").value.trim();
+      const thumbnail = document.getElementById("videoThumbnail").value.trim();
+      const category = document.getElementById("videoCategory").value.trim();
+      const description = document.getElementById("videoDescription").value.trim();
+
+      if (title && url && category) {
+        const videosRef = ref(db, "videos");
+        const videoData = { 
+          title, 
+          url, 
+          category, 
+          timestamp: new Date().toISOString() 
+        };
+        
+        if (thumbnail) videoData.thumbnail = thumbnail;
+        if (description) videoData.description = description;
+        
+        push(videosRef, videoData);
+        
+        // Clear form
+        document.getElementById("videoTitle").value = "";
+        document.getElementById("videoUrl").value = "";
+        document.getElementById("videoThumbnail").value = "";
+        document.getElementById("videoCategory").value = "";
+        document.getElementById("videoDescription").value = "";
+        
+        alert("✅ ভিডিও সংরক্ষিত হয়েছে!");
+      } else {
+        alert("⚠️ টাইটেল, URL এবং ক্যাটাগরি পূরণ করুন।");
+      }
+    });
+
+    window.deleteVideo = function(key) {
+      if (confirm("আপনি কি নিশ্চিত এই ভিডিও ডিলিট করবেন?")) {
+        const videoRef = ref(db, "videos/" + key);
+        remove(videoRef);
+        alert("✅ ভিডিও ডিলিট হয়েছে!");
+      }
+    }
+
+    document.getElementById("admin-login").addEventListener("click", () => {
+      const pass = prompt("🔑 পাসওয়ার্ড দিন:");
+      if (pass === "alaminsalik@1") {
+        adminPanel.style.display = "block";
+        alert("✅ Admin Mode Enabled");
+      } else {
+        alert("❌ ভুল পাসওয়ার্ড");
+      }
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeModal();
+      }
+    });
+
+    loadVideos();
+  </script>
+
+</body>
+</html>
